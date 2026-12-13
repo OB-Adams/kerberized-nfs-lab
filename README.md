@@ -8,8 +8,20 @@ A Linux identity and storage lab built from scratch on UTM virtual machines, in 
 
 This is a rebuild and extension of my earlier [linux-ldap-lab](https://github.com/OB-Adams/linux-ldap-lab). Every step is backed by a screenshot or a log in this repository.
 
+## Key results
+
+| Capability | Verified lab outcome |
+|---|---|
+| Identity and authentication | Three Linux hosts share directory identities; SSH single sign-on and per-host GSSAPI binds replace shared client bind credentials. |
+| Storage security | NFSv4-only exports enforce `sec=krb5p` and root squashing. A test marker was readable in a `krb5` capture but absent in the `krb5p` capture. |
+| Recovery | Restored a deleted directory user with the original UID and group membership; directory stop-to-start interval was 2 seconds in the [recorded drill](docs/evidence/m5-restore-drill/README.md). |
+| Troubleshooting | Seven documented faults spanning DNSSEC, service-account lockout, clock skew, Kerberos ACLs, systemd ordering, SASL mapping and filesystem permissions. See the [diagnostic log](docs/troubleshooting.md). |
+
+These are controlled lab results, not production availability or recovery guarantees. The directory and NFS server remain single points of failure; see [known trade-offs](#known-trade-offs).
+
 ## Contents
 
+- [Key results](#key-results)
 - [Architecture](#architecture)
 - [Status](#status)
 - [Phase 1: directory](#phase-1-directory)
@@ -320,7 +332,7 @@ The admin password goes in a 0600 temporary file read with `-y`, so it never app
 
 ## Troubleshooting highlights
 
-The full log, with the diagnosis path for each problem, is in [`docs/troubleshooting.md`](docs/troubleshooting.md). Six of them:
+The full log, with the diagnosis path for each problem, is in [`docs/troubleshooting.md`](docs/troubleshooting.md). Six selected examples (the full log also covers KDC startup ordering):
 
 1. **The network intercepts DNS.** External lookups returned SERVFAIL while lab names worked. The named log showed `broken trust chain` at the first DS record, whichever forwarder was set, and `id.server CH TXT` to 1.1.1.1 timed out. Something upstream answers port 53 itself and strips DNSSEC data. Fixed by turning DNSSEC validation off, as a documented trade-off.
 2. **The service account locked itself out.** A wrong password in `sssd.conf` made SSSD fail three binds, the global policy locked `sssd-bind`, and every client went offline. That exposed a design flaw, not just a typo, and led to the subtree policy for `ou=Services`.
